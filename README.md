@@ -1,66 +1,55 @@
-# OVARC TASK
+Bookstore Management System
 
-## Tech Stack
-- **Vite**: Fast build tool and dev server.
-- **React Router**: Dynamic routing with code splitting.
-- **Tailwind CSS**: Utility-first CSS framework.
+Quick Start
 
-
-## Setup
-1. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-2. **Start the development server**:
-   ```bash
-   npm run dev
-   ```
-
-3. **Build for production**:
-   ```bash
-   npm run build
-   ```  
-
-## Features
-1. **Shop Page**: 
-   
-   It has a list of cards containing the book cover page, title & author, and which stores this book is available in. The sell button should mark this as sold but keep the card on the page.
-
-2. **Authors Page** 
-
-   It has a simple list of authors and two CTAs to edit the name (in-line edit) or delete the author entirely. There is a CTA & a modal too for adding a new author.
-
-3. **Books Page** 
-
-   It has a list of books, the number of pages, and who the author is. The edit CTA is an in-line edit for the book title.
-
-4. **Stores Page** 
-
-   Same as the above two. The entire row is a CTA for the next page.
-
-5. **Store Inventory Page**
-
-   This is where the admin adds more books to the store’s
-inventory. The books should be viewable either in a list view or grouped by the author via the tab selection. The add to inventory CTA pops up a modal to select the new book and set its price.
-
-## Project Structure
-- src/pages/: Contains page components like Home, BrowseStores, Browse, BrowseAuthors, and Inventory.
-
-- src/components/: Includes reusable UI components such as StoreCard, BookCard, AuthorCard, BooksTable, Modal, and Header.
-
-- src/hooks/: Custom hooks like useLibraryData for data fetching and state management.
-
-- src/assets/: Stores static assets like author images (a1.png, a2.png).
-
-- data/: JSON files (stores.json, books.json, authors.json, inventory.json) for mock data.
-
-Routes
-- /: Home page with sections for Stores, Books, and Authors.
-
-- /browse-stores: Browse all stores with their book counts and average prices.
-
-- /browse: Browse all books with their authors and store availability.
-
-- /browse-authors: Browse all authors with their published book counts.
+npm install
+npm run dev
 
 
+Open in your browser: http://localhost:5173
+
+Login with: admin@bookstore.com
+ / admin123
+
+Setup & Mock Server
+
+Use the mock server:
+
+# in one terminal
+npm run mock-server
+
+# in another terminal
+npm run dev
+
+
+Then in .env:
+
+VITE_USE_MOCK_SERVER=true
+VITE_API_BASE_URL=http://localhost:3001
+
+
+If you don’t run the mock server (default), the app uses static JSON files and no backend is needed.
+
+Authentication (for full access)
+
+- Use credentials: admin@bookstore.com / admin123 or user@bookstore.com / user123
+
+- Sign-in enables add/edit/delete permissions
+
+- Without login, you only have view access
+
+** Features **
+
+- View, add, edit, delete books from store inventory
+
+- Sort and search books
+
+- Inline price editing
+
+- Modal to add new books
+
+- Mock API server with CRUD & auth
+
+** Notes / Limitations **
+
+If mock server is not running, data changes are lost on refresh.

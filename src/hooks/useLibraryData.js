@@ -1,37 +1,34 @@
-// src/hooks/useLibraryData.js
 import { useEffect, useState, useMemo } from 'react';
+import { booksAPI, authorsAPI, storesAPI, inventoryAPI } from '../services/api';
 
 const useLibraryData = ({ storeId = null, searchTerm = '' } = {}) => {
-  // State for data
   const [books, setBooks] = useState([]);
   const [authors, setAuthors] = useState([]);
   const [stores, setStores] = useState([]);
   const [inventory, setInventory] = useState([]);
 
-  // Fetch all data
   useEffect(() => {
-    fetch('/data/stores.json')
-      .then((response) => response.json())
-      .then((data) => setStores(Array.isArray(data) ? data : [data]))
-      .catch((error) => console.error('Error fetching stores:', error));
+    const fetchData = async () => {
+      try {
+        const [storesData, booksData, authorsData, inventoryData] = await Promise.all([
+          storesAPI.getAll(),
+          booksAPI.getAll(),
+          authorsAPI.getAll(),
+          inventoryAPI.getAll()
+        ]);
 
-    fetch('/data/books.json')
-      .then((response) => response.json())
-      .then((data) => setBooks(Array.isArray(data) ? data : [data]))
-      .catch((error) => console.error('Error fetching books:', error));
+        setStores(Array.isArray(storesData) ? storesData : [storesData]);
+        setBooks(Array.isArray(booksData) ? booksData : [booksData]);
+        setAuthors(Array.isArray(authorsData) ? authorsData : [authorsData]);
+        setInventory(Array.isArray(inventoryData) ? inventoryData : [inventoryData]);
+      } catch (error) {
+        console.error('Error fetching data:', error);
+      }
+    };
 
-    fetch('/data/authors.json')
-      .then((response) => response.json())
-      .then((data) => setAuthors(Array.isArray(data) ? data : [data]))
-      .catch((error) => console.error('Error fetching authors:', error));
-
-    fetch('/data/inventory.json')
-      .then((response) => response.json())
-      .then((data) => setInventory(Array.isArray(data) ? data : [data]))
-      .catch((error) => console.error('Error fetching inventory:', error));
+    fetchData();
   }, []);
 
-  // Create lookup maps
   const authorMap = useMemo(() => {
     return authors.reduce((map, author) => {
       map[author.id] = { ...author, name: `${author.first_name} ${author.last_name}` };
@@ -46,7 +43,6 @@ const useLibraryData = ({ storeId = null, searchTerm = '' } = {}) => {
     }, {});
   }, [stores]);
 
-  // Filter books for a specific store (for Inventory page)
   const storeBooks = useMemo(() => {
     if (!storeId) return books;
 
@@ -70,7 +66,6 @@ const useLibraryData = ({ storeId = null, searchTerm = '' } = {}) => {
     return filteredBooks;
   }, [storeId, books, inventory, searchTerm, authorMap]);
 
-  // Map books to their stores (for Browse page)
   const booksWithStores = useMemo(() => {
     return books.map((book) => {
       const bookInventory = inventory.filter((item) => item.book_id === book.id);
@@ -87,7 +82,6 @@ const useLibraryData = ({ storeId = null, searchTerm = '' } = {}) => {
     });
   }, [books, inventory, authorMap, storeMap]);
 
-  // Loading state
   const isLoading = !books.length || !authors.length || !stores.length || !inventory.length;
 
   return {

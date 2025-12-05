@@ -6,34 +6,37 @@ import { useSearchParams } from 'react-router-dom';
 
 import Modal from '../components/Modal';
 import TableActions from '../components/ActionButton/TableActions';
+import { useAuth } from '../context/AuthContext';
+import { authorsAPI } from '../services/api';
 
 const Authors = () => {
   const [authors, setAuthors] = useState([]);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [editingRowId, setEditingRowId] = useState(null);
   const [editName, setEditName] = useState('');
   const [newName, setNewName] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const { isAuthenticated } = useAuth();
 
-  // Sync searchTerm with query params
   useEffect(() => {
     const search = searchParams.get('search') || '';
     setSearchTerm(search);
   }, [searchParams]);
 
-  // Fetch JSON data
   useEffect(() => {
-    fetch('/data/authors.json')
-      .then((response) => response.json())
-      .then((data) => {
+    const fetchData = async () => {
+      try {
+        const data = await authorsAPI.getAll();
         console.log('Fetched authors:', data);
         setAuthors(Array.isArray(data) ? data : [data]);
-      })
-      .catch((error) => console.error('Error fetching authors:', error));
+      } catch (error) {
+        console.error('Error fetching authors:', error);
+      }
+    };
+    fetchData();
   }, []);
 
-  // filter based on search
   const filteredAuthors = useMemo(() => {
     if (!searchTerm.trim()) return authors;
     const lowerSearch = searchTerm.toLowerCase();
@@ -91,37 +94,61 @@ const Authors = () => {
     [[editingRowId, editName]]
   );
 
-  const deleteAuthor = (id, first_name, last_name) => {
-    // show prompt
+  const deleteAuthor = async (id, first_name, last_name) => {
+    if (!isAuthenticated) {
+      alert('Please sign in to delete authors');
+      return;
+    }
 
     if (window.confirm(`Are you sure you want to delete ${first_name} ${last_name}?`)) {
-      setAuthors((prevAuthors) => prevAuthors.filter((author) => author.id !== id));
-      setEditingRowId(null);
-      setEditName('');
-      setNewName('');
+      try {
+        await authorsAPI.delete(id);
+        setAuthors((prevAuthors) => prevAuthors.filter((author) => author.id !== id));
+        setEditingRowId(null);
+        setEditName('');
+        setNewName('');
+      } catch (error) {
+        console.error('Error deleting author:', error);
+        alert('Failed to delete author. Please try again.');
+      }
     }
   };
 
   const handleEdit = (author) => {
+    if (!isAuthenticated) {
+      alert('Please sign in to edit authors');
+      return;
+    }
     setEditingRowId(author.id);
     setEditName(`${author.first_name} ${author.last_name}`);
   };
 
-  const handleSave = (id) => {
+  const handleSave = async (id) => {
     const [first_name, ...last_name_parts] = editName.trim().split(' ');
     const last_name = last_name_parts.join(' ');
 
-    setAuthors(
-      authors.map((author) =>
-        author.id === id
-          ? { ...author, first_name, last_name: last_name || author.last_name }
-          : author
-      )
-    );
+    const author = authors.find(a => a.id === id);
+    if (!author) return;
 
+    const updatedAuthor = {
+      ...author,
+      first_name,
+      last_name: last_name || author.last_name
+    };
 
-    setEditingRowId(null);
-    setEditName('');
+    try {
+      await authorsAPI.update(id, updatedAuthor);
+      setAuthors(
+        authors.map((author) =>
+          author.id === id ? updatedAuthor : author
+        )
+      );
+      setEditingRowId(null);
+      setEditName('');
+    } catch (error) {
+      console.error('Error updating author:', error);
+      alert('Failed to update author. Please try again.');
+    }
   };
 
   const handleCancel = () => {
@@ -130,12 +157,16 @@ const Authors = () => {
   };
 
   const openModal = () => {
+    if (!isAuthenticated) {
+      alert('Please sign in to add new authors');
+      return;
+    }
     setShowModal(true);
   };
   const closeModal = () => {
     setShowModal(false);
   };
-  const handleAddNew = () => {
+  const handleAddNew = async () => {
     if (newName.trim() === '') {
       return;
     }
@@ -143,16 +174,19 @@ const Authors = () => {
     const last_name = last_name_parts.join(' ');
 
     const newAuthor = {
-      id: authors.length + 1,
       first_name,
       last_name: last_name || '',
     };
 
-    setAuthors((prevAuthors) => [...prevAuthors, newAuthor]);
-    
-
-    setNewName('');
-    closeModal();
+    try {
+      const createdAuthor = await authorsAPI.create(newAuthor);
+      setAuthors((prevAuthors) => [...prevAuthors, createdAuthor]);
+      setNewName('');
+      closeModal();
+    } catch (error) {
+      console.error('Error creating author:', error);
+      alert('Failed to create author. Please try again.');
+    }
   };
 
   return (

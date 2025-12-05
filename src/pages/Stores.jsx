@@ -6,9 +6,12 @@ import { useSearchParams } from 'react-router-dom';
 import Modal from '../components/Modal';
 import TableActions from '../components/ActionButton/TableActions';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { storesAPI } from '../services/api';
 
 const Stores = () => {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   
 
   const handleViewStoreInventory = (storeId) => {
@@ -17,7 +20,7 @@ const Stores = () => {
 
   // State declarations
   const [stores, setStores] = useState([]);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [editingRowId, setEditingRowId] = useState(null);
   const [editName, setEditName] = useState('');
@@ -33,15 +36,18 @@ const Stores = () => {
     setSearchTerm(search);
   }, [searchParams]);
 
-  // Fetch stores data
+  // Fetch stores data using API
   useEffect(() => {
-    fetch('/data/stores.json')
-      .then((response) => response.json())
-      .then((data) => {
+    const fetchData = async () => {
+      try {
+        const data = await storesAPI.getAll();
         console.log('Fetched stores:', data);
         setStores(Array.isArray(data) ? data : [data]);
-      })
-      .catch((error) => console.error('Error fetching stores:', error));
+      } catch (error) {
+        console.error('Error fetching stores:', error);
+      }
+    };
+    fetchData();
   }, []);
 
   // Enrich stores with computed address and filter based on search term
@@ -106,29 +112,57 @@ const Stores = () => {
   );
 
   // Handle store deletion
-  const deleteStore = (id, name) => {
+  const deleteStore = async (id, name) => {
+    if (!isAuthenticated) {
+      alert('Please sign in to delete stores');
+      return;
+    }
     if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
-      setStores((prevStores) => prevStores.filter((store) => store.id !== id));
-      setEditingRowId(null);
-      setEditName('');
+      try {
+        await storesAPI.delete(id);
+        setStores((prevStores) => prevStores.filter((store) => store.id !== id));
+        setEditingRowId(null);
+        setEditName('');
+      } catch (error) {
+        console.error('Error deleting store:', error);
+        alert('Failed to delete store. Please try again.');
+      }
     }
   };
 
   // Initiate editing
   const handleEdit = (store) => {
+    if (!isAuthenticated) {
+      alert('Please sign in to edit stores');
+      return;
+    }
     setEditingRowId(store.id);
     setEditName(store.name);
   };
 
   // Save edited name
-  const handleSave = (id) => {
-    setStores(
-      stores.map((store) =>
-        store.id === id ? { ...store, name: editName } : store
-      )
-    );
-    setEditingRowId(null);
-    setEditName('');
+  const handleSave = async (id) => {
+    const store = stores.find(s => s.id === id);
+    if (!store) return;
+
+    const updatedStore = {
+      ...store,
+      name: editName
+    };
+
+    try {
+      await storesAPI.update(id, updatedStore);
+      setStores(
+        stores.map((store) =>
+          store.id === id ? updatedStore : store
+        )
+      );
+      setEditingRowId(null);
+      setEditName('');
+    } catch (error) {
+      console.error('Error updating store:', error);
+      alert('Failed to update store. Please try again.');
+    }
   };
 
   // Cancel editing
@@ -138,7 +172,13 @@ const Stores = () => {
   };
 
   // Modal controls
-  const openModal = () => setShowModal(true);
+  const openModal = () => {
+    if (!isAuthenticated) {
+      alert('Please sign in to add new stores');
+      return;
+    }
+    setShowModal(true);
+  };
   const closeModal = () => {
     setShowModal(false);
     setNewStore({
@@ -183,7 +223,7 @@ const Stores = () => {
   };
 
   // Add new store
-  const handleAddNew = () => {
+  const handleAddNew = async () => {
     if (newStore.name.trim() === '' || newStore.address.trim() === '') {
       alert('Store Name and Address are required');
       return;
@@ -197,9 +237,7 @@ const Stores = () => {
       return;
     }
 
-    const newId = stores.length > 0 ? Math.max(...stores.map((s) => s.id)) + 1 : 1;
     const newStoreObject = {
-      id: newId,
       name: newStore.name,
       address_1,
       address_2,
@@ -208,16 +246,27 @@ const Stores = () => {
       zip,
     };
 
-    setStores((prevStores) => [...prevStores, newStoreObject]);
-    setNewStore({
-      name: '',
-      address: '',
-    });
-    closeModal();
+    try {
+      const createdStore = await storesAPI.create(newStoreObject);
+      setStores((prevStores) => [...prevStores, createdStore]);
+      setNewStore({
+        name: '',
+        address: '',
+      });
+      closeModal();
+    } catch (error) {
+      console.error('Error creating store:', error);
+      alert('Failed to create store. Please try again.');
+    }
   };
   const onRowClick = (e, rw) => {
+    // Check if row data exists and has id
+    if (!rw || !rw.id) {
+      console.error('Invalid row data:', rw);
+      return;
+    }
     handleViewStoreInventory(rw.id);
-}
+  }
   return (
     <div className="py-6">
       <Header addNew={openModal} title="Stores List" />

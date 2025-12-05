@@ -18,7 +18,7 @@ const Home = () => {
   } = useLibraryData();
 
   const storesWithMetrics = React.useMemo(() => {
-    return stores.slice(0, 5).map((store) => { 
+    return stores.slice(0, 5).map((store) => {
       const storeInventory = inventory.filter(
         (item) => item.store_id === store.id
       );
@@ -27,6 +27,7 @@ const Home = () => {
       const averagePrice = noOfBooks > 0 ? totalPrice / noOfBooks : 0;
 
       return {
+        id: store.id,
         name: store.name,
         noOfBooks,
         averagePrice,

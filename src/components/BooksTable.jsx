@@ -12,9 +12,10 @@ const BooksTable = ({
   setEditName,
   setBooks,
   deleteBook,
-  columnsConfig = ['id', 'name', 'pages', 'author', 'actions'], // Default columns
+  onSave,
+  isAuthenticated = false,
+  columnsConfig = ['id', 'name', 'pages', 'author', 'actions'],
 }) => {
-  // Create a lookup map for authors
   const authorMap = useMemo(() => {
     return authors.reduce((map, author) => {
       map[author.id] = `${author.first_name} ${author.last_name}`;
@@ -22,7 +23,6 @@ const BooksTable = ({
     }, {});
   }, [authors]);
 
-  // Enrich books with author names
   const enrichedBooks = useMemo(() => {
     return books.map((book) => ({
       ...book,
@@ -44,7 +44,13 @@ const BooksTable = ({
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSave(row.original.id);
+                if (e.key === 'Enter') {
+                  if (onSave) {
+                    onSave(row.original.id);
+                  } else {
+                    handleSave(row.original.id);
+                  }
+                }
                 if (e.key === 'Escape') handleCancel();
               }}
               className="border border-gray-300 rounded p-1 w-full focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -83,19 +89,27 @@ const BooksTable = ({
 
   // Handle editing
   const handleEdit = (book) => {
+    if (!isAuthenticated) {
+      alert('Please sign in to edit books');
+      return;
+    }
     setEditingRowId(book.id);
     setEditName(book.name);
   };
 
   // Save edited name
   const handleSave = (id) => {
-    setBooks(
-      books.map((book) =>
-        book.id === id ? { ...book, name: editName } : book
-      )
-    );
-    setEditingRowId(null);
-    setEditName('');
+    if (onSave) {
+      onSave(id);
+    } else {
+      setBooks(
+        books.map((book) =>
+          book.id === id ? { ...book, name: editName } : book
+        )
+      );
+      setEditingRowId(null);
+      setEditName('');
+    }
   };
 
   // Cancel editing

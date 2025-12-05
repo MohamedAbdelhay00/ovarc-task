@@ -4,11 +4,13 @@ import Loading from './Loading';
 import BooksTable from '../components/BooksTable';
 import { useSearchParams } from 'react-router-dom';
 import Modal from '../components/Modal';
+import { useAuth } from '../context/AuthContext';
+import { booksAPI, authorsAPI } from '../services/api';
 
 const Books = () => {
   const [books, setBooks] = useState([]);
   const [authors, setAuthors] = useState([]);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [editingRowId, setEditingRowId] = useState(null);
   const [editName, setEditName] = useState('');
@@ -18,6 +20,7 @@ const Books = () => {
     name: '',
     page_count: '',
   });
+  const { isAuthenticated } = useAuth();
 
   // Sync search term with URL params
   useEffect(() => {
@@ -25,17 +28,21 @@ const Books = () => {
     setSearchTerm(search);
   }, [searchParams]);
 
-  // Fetch data
+  // Fetch data using API
   useEffect(() => {
-    Promise.all([
-      fetch('/data/books.json').then((response) => response.json()),
-      fetch('/data/authors.json').then((response) => response.json()),
-    ])
-      .then(([booksData, authorsData]) => {
+    const fetchData = async () => {
+      try {
+        const [booksData, authorsData] = await Promise.all([
+          booksAPI.getAll(),
+          authorsAPI.getAll()
+        ]);
         setBooks(Array.isArray(booksData) ? booksData : [booksData]);
         setAuthors(Array.isArray(authorsData) ? authorsData : [authorsData]);
-      })
-      .catch((error) => console.error('Error fetching data:', error));
+      } catch (error) {
+        console.error('Error fetching data:', error);
+      }
+    };
+    fetchData();
   }, []);
 
   // Filter books based on search
@@ -47,37 +54,88 @@ const Books = () => {
   });
 
   // Delete book handler
-  const deleteBook = (id, name) => {
+  const deleteBook = async (id, name) => {
+    if (!isAuthenticated) {
+      alert('Please sign in to delete books');
+      return;
+    }
     if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
-      setBooks((prevBooks) => prevBooks.filter((book) => book.id !== id));
-      setEditingRowId(null);
-      setEditName('');
+      try {
+        await booksAPI.delete(id);
+        setBooks((prevBooks) => prevBooks.filter((book) => book.id !== id));
+        setEditingRowId(null);
+        setEditName('');
+      } catch (error) {
+        console.error('Error deleting book:', error);
+        alert('Failed to delete book. Please try again.');
+      }
     }
   };
 
   // Add new book handler
-  const handleAddNew = () => {
+  const handleAddNew = async () => {
+    if (!isAuthenticated) {
+      alert('Please sign in to add new books');
+      return;
+    }
     if (!newBook.author_id || !newBook.name || !newBook.page_count) {
       alert('All fields are required');
       return;
     }
 
-    const newId = books.length > 0 ? Math.max(...books.map((b) => b.id)) + 1 : 1;
     const newBookObject = {
-      id: newId,
       author_id: parseInt(newBook.author_id),
       name: newBook.name,
       page_count: parseInt(newBook.page_count),
     };
 
-    setBooks((prevBooks) => [...prevBooks, newBookObject]);
-    setNewBook({ author_id: '', name: '', page_count: '' });
-    setShowModal(false);
+    try {
+      const createdBook = await booksAPI.create(newBookObject);
+      setBooks((prevBooks) => [...prevBooks, createdBook]);
+      setNewBook({ author_id: '', name: '', page_count: '' });
+      setShowModal(false);
+    } catch (error) {
+      console.error('Error creating book:', error);
+      alert('Failed to create book. Please try again.');
+    }
+  };
+
+  const handleOpenModal = () => {
+    if (!isAuthenticated) {
+      alert('Please sign in to add new books');
+      return;
+    }
+    setShowModal(true);
+  };
+
+  // Save edited book handler
+  const handleSaveBook = async (id) => {
+    const book = books.find(b => b.id === id);
+    if (!book) return;
+
+    const updatedBook = {
+      ...book,
+      name: editName
+    };
+
+    try {
+      await booksAPI.update(id, updatedBook);
+      setBooks(
+        books.map((book) =>
+          book.id === id ? updatedBook : book
+        )
+      );
+      setEditingRowId(null);
+      setEditName('');
+    } catch (error) {
+      console.error('Error updating book:', error);
+      alert('Failed to update book. Please try again.');
+    }
   };
 
   return (
     <div className="py-6">
-      <Header addNew={() => setShowModal(true)} title="Books List" />
+      <Header addNew={handleOpenModal} title="Books List" />
       {books.length > 0 ? (
         <BooksTable
           books={filteredBooks}
@@ -88,6 +146,8 @@ const Books = () => {
           setEditName={setEditName}
           setBooks={setBooks}
           deleteBook={deleteBook}
+          onSave={handleSaveBook}
+          isAuthenticated={isAuthenticated}
         />
       ) : (
         <Loading />
